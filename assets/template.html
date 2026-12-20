@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motion Video Composition Template</title>
+  <style>
+    :root {
+      --cinema: #090c10;
+      --panel: #11161d;
+      --border: #242c37;
+      --ivory: #f6f3ec;
+      --gold: #f59e0b;
+      --emerald: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--cinema);
+      color: var(--ivory);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .player-shell { width: 100%; max-width: 1120px; display: flex; flex-direction: column; gap: 12px; }
+    .viewport-frame {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #0d1218; border-radius: 16px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 28px 80px rgba(0,0,0,0.65);
+    }
+    .stage {
+      position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
+      transform-origin: top left; background: #0c1117; overflow: hidden;
+    }
+    .clip { position: absolute; inset: 0; opacity: 0; visibility: hidden; overflow: hidden; }
+    .top-bar { position: absolute; top: 0; left: 0; height: 6px; width: 100%; background: rgba(255,255,255,0.08); z-index: 50; }
+    .top-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #10b981, #f59e0b); transform-origin: left center; transform: scaleX(0); }
+    .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, transparent 52%, rgba(0,0,0,0.58) 100%); z-index: 40; }
+    .subtitle-layer { position: absolute; left: 0; right: 0; bottom: 42px; display: flex; justify-content: center; padding: 0 120px; z-index: 45; pointer-events: none; }
+    .subtitle-box { background: rgba(8,12,16,0.78); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(10px); border-radius: 18px; padding: 18px 36px; text-align: center; max-width: 1480px; }
+    .sub-en { font-size: 32px; font-weight: 700; color: #fff; line-height: 1.3; }
+    .sub-cn { font-size: 26px; font-weight: 500; color: #cbd5e1; margin-top: 6px; }
+    .controls { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .scrubber-row { display: flex; align-items: center; gap: 12px; }
+    .scrubber { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px; background: #27313f; outline: none; cursor: pointer; }
+    .scrubber::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--gold); border: 2px solid #090c10; cursor: pointer; }
+    .btn-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .btn-group { display: flex; align-items: center; gap: 8px; }
+    .ctrl-btn { background: #1b232e; border: 1px solid #2d3847; color: var(--ivory); font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 9px; cursor: pointer; }
+    .ctrl-btn.primary { background: #10b981; border-color: #10b981; color: #062118; font-weight: 700; min-width: 96px; }
+    .timecode { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: #cbd5e1; min-width: 96px; text-align: right; }
+    .scene-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .scene-pill { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #171e27; border: 1px solid #263140; color: #9aa6b2; cursor: pointer; }
+    .scene-pill.active { background: rgba(245,158,11,0.16); border-color: var(--gold); color: var(--gold); }
+    .center-scene { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 120px; }
+  </style>
+</head>
+<body>
+  <div class="player-shell">
+    <div class="viewport-frame" id="viewportFrame">
+      <div id="mainStage" class="stage" data-composition-id="main" data-width="1920" data-height="1080" data-duration="12">
+        <div class="top-bar"><div id="topBarFill" class="top-bar-fill"></div></div>
+
+        <!-- Replace scenes below with your topic beats -->
+        <section class="clip" id="scene1" data-start="0" data-duration="6" data-track-index="1">
+          <div class="center-scene" style="background: radial-gradient(ellipse at 30% 30%, rgba(16,185,129,0.22), transparent 60%), #0b1116;">
+            <div id="s1Title" style="font-size:140px; font-weight:800; letter-spacing:-0.04em;">Your Video Title</div>
+            <div id="s1Sub" style="font-size:40px; color:#cbd5e1; margin-top:24px;">Replace with your subtitle or lesson topic</div>
+          </div>
+        </section>
+
+        <section class="clip" id="scene2" data-start="6" data-duration="6" data-track-index="1">
+          <div class="center-scene" style="background: radial-gradient(ellipse at 70% 70%, rgba(245,158,11,0.22), transparent 60%), #0b1116;">
+            <div id="s2Title" style="font-size:112px; font-weight:800; color:#f59e0b;">Scene 02 · Key Idea</div>
+          </div>
+        </section>
+
+        <div class="subtitle-layer">
+          <div class="subtitle-box">
+            <div class="sub-en" id="subEn">Opening title line.</div>
+            <div class="sub-cn" id="subCn">片头字幕说明</div>
+          </div>
+        </div>
+        <div class="vignette"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="scrubber-row">
+        <input id="scrubber" class="scrubber" type="range" min="0" max="12" step="0.02" value="0" />
+        <div class="timecode" id="timecode">00:00 / 00:12</div>
+      </div>
+      <div class="btn-row">
+        <div class="btn-group">
+          <button id="btnPlay" class="ctrl-btn primary">▶ 播放</button>
+          <button id="btnRestart" class="ctrl-btn">↺ 重播</button>
+          <select id="selSpeed" class="ctrl-btn">
+            <option value="0.8">0.8x</option>
+            <option value="1" selected>1.0x</option>
+            <option value="1.5">1.5x</option>
+          </select>
+          <label class="ctrl-btn" style="display:flex; align-items:center; gap:6px;">
+            <input id="chkSpeak" type="checkbox" style="accent-color:#10b981;" />
+            <span>旁白朗读</span>
+          </label>
+        </div>
+        <div class="scene-pills" id="scenePills"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DURATION = 12;
+    const SUBTITLES = [
+      { start: 0, end: 6, label: "片头", en: "Opening title line.", cn: "片头字幕说明" },
+      { start: 6, end: 12, label: "核心概念", en: "Second scene key concept.", cn: "第二幕核心概念字幕" }
+    ];
+
+    const viewportFrame = document.getElementById("viewportFrame");
+    const mainStage = document.getElementById("mainStage");
+    function fitStage() { mainStage.style.transform = `scale(${viewportFrame.getBoundingClientRect().width / 1920})`; }
+    window.addEventListener("resize", fitStage);
+    fitStage();
+
+    // Zero-dependency deterministic GSAP-compatible timeline engine
+    const EASE = {
+      none: t => t,
+      "power2.in": t => t * t,
+      "power2.out": t => 1 - (1 - t) * (1 - t),
+      "power2.inOut": t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2,
+      "power3.out": t => 1 - Math.pow(1 - t, 3),
+      "expo.out": t => t === 1 ? 1 : 1 - Math.pow(2, -10 * t),
+      "back.out(1.4)": t => { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+    };
+    const gsap = {
+      timeline({ paused = true } = {}) {
+        const tweens = [], baseState = new WeakMap(), callbacks = {};
+        let curTime = 0, isPaused = paused, scaleFactor = 1, rafId = null, lastFrame = null, maxDuration = 0;
+        const getEls = t => typeof t === "string" ? Array.from(document.querySelectorAll(t)) : (t instanceof Element ? [t] : Array.from(t || []));
+        const ensureBase = el => {
+          if (!baseState.has(el)) baseState.set(el, { x: 0, y: 0, xPercent: 0, yPercent: 0, scale: 1, scaleX: 1, scaleY: 1, opacity: el.classList.contains("clip") ? 0 : 1, autoAlpha: el.classList.contains("clip") ? 0 : 1, strokeDashoffset: el.getAttribute("stroke-dashoffset") !== null ? Number(el.getAttribute("stroke-dashoffset")) : null });
+          return baseState.get(el);
+        };
+        const applyProps = (el, p) => {
+          if ("opacity" in p || "autoAlpha" in p) {
+            const op = "autoAlpha" in p ? p.autoAlpha : p.opacity;
+            el.style.opacity = String(Math.max(0, Math.min(1, op)));
+            if ("autoAlpha" in p) el.style.visibility = op <= 0.001 ? "hidden" : "visible";
+          }
+          if ("strokeDashoffset" in p && p.strokeDashoffset !== null) el.setAttribute("stroke-dashoffset", String(p.strokeDashoffset));
+          const parts = [];
+          if (p.x || p.y) parts.push(`translate3d(${p.x || 0}px, ${p.y || 0}px, 0)`);
+          if (p.xPercent || p.yPercent) parts.push(`translate(${p.xPercent || 0}%, ${p.yPercent || 0}%)`);
+          const sx = (p.scale ?? 1) * (p.scaleX ?? 1), sy = (p.scale ?? 1) * (p.scaleY ?? 1);
+          if (sx !== 1 || sy !== 1) parts.push(`scale(${sx}, ${sy})`);
+          el.style.transform = parts.join(" ");
+        };
+        const addTween = (kind, target, a, b, pos) => {
+          const fromVars = kind === "fromTo" ? a : (kind === "from" ? a : null);
+          const toVars = kind === "fromTo" ? b : (kind === "to" || kind === "set" ? a : {});
+          const dur = kind === "set" ? 0 : (toVars.duration ?? fromVars?.duration ?? 0.5);
+          const stagger = toVars.stagger ?? fromVars?.stagger ?? 0;
+          const easeFn = EASE[toVars.ease || fromVars?.ease || "power2.out"] || EASE["power2.out"];
+          const repeat = toVars.repeat || 0, yoyo = Boolean(toVars.yoyo);
+          const startPos = typeof pos === "number" ? pos : maxDuration;
+          const meta = new Set(["duration", "ease", "stagger", "repeat", "yoyo"]);
+          getEls(target).forEach((el, idx) => {
+            const base = ensureBase(el), keys = new Set();
+            if (fromVars) Object.keys(fromVars).forEach(k => !meta.has(k) && keys.add(k));
+            if (toVars) Object.keys(toVars).forEach(k => !meta.has(k) && keys.add(k));
+            const tStart = startPos + idx * stagger, totalDur = dur * (repeat + 1);
+            if (tStart + totalDur > maxDuration) maxDuration = tStart + totalDur;
+            const startVals = {}, endVals = {};
+            keys.forEach(k => {
+              const bv = base[k] ?? 0;
+              if (kind === "set") { startVals[k] = endVals[k] = toVars[k]; }
+              else if (kind === "from") { startVals[k] = fromVars[k]; endVals[k] = bv; }
+              else if (kind === "fromTo") { startVals[k] = fromVars[k]; endVals[k] = toVars[k]; }
+              else { startVals[k] = null; endVals[k] = toVars[k]; }
+            });
+            tweens.push({ el, start: tStart, dur, totalDur, repeat, yoyo, easeFn, startVals, endVals, keys: Array.from(keys) });
+          });
+          return api;
+        };
+        const renderAt = t => {
+          const map = new Map();
+          tweens.forEach(tw => { if (!map.has(tw.el)) map.set(tw.el, Object.assign({}, ensureBase(tw.el))); });
+          tweens.slice().sort((a, b) => a.start - b.start).forEach(tw => {
+            const st = map.get(tw.el);
+            if (tw.dur === 0) { if (t >= tw.start) tw.keys.forEach(k => st[k] = tw.endVals[k]); return; }
+            if (t < tw.start) return;
+            const elapsed = t - tw.start;
+            let p = elapsed >= tw.totalDur ? (tw.yoyo && tw.repeat % 2 === 1 ? 0 : 1) : ((elapsed % tw.dur) / tw.dur);
+            if (elapsed < tw.totalDur && tw.yoyo && Math.floor(elapsed / tw.dur) % 2 === 1) p = 1 - p;
+            const e = tw.easeFn(Math.max(0, Math.min(1, p)));
+            tw.keys.forEach(k => { const sv = tw.startVals[k] ?? st[k]; st[k] = sv + (tw.endVals[k] - sv) * e; });
+          });
+          map.forEach((st, el) => applyProps(el, st));
+        };
+        const step = now => {
+          if (isPaused) return;
+          if (lastFrame !== null) {
+            curTime += (now - lastFrame) / 1000 * scaleFactor;
+            if (curTime >= DURATION) { curTime = DURATION; renderAt(curTime); callbacks.onUpdate?.(); isPaused = true; rafId = null; lastFrame = null; callbacks.onComplete?.(); return; }
+          }
+          lastFrame = now; renderAt(curTime); callbacks.onUpdate?.(); rafId = requestAnimationFrame(step);
+        };
+        const api = {
+          to: (t, v, p) => addTween("to", t, v, null, p),
+          from: (t, v, p) => addTween("from", t, v, null, p),
+          fromTo: (t, f, v, p) => addTween("fromTo", t, f, v, p),
+          set: (t, v, p) => addTween("set", t, v, null, p),
+          seek: t => { curTime = Math.max(0, Math.min(DURATION, Number(t) || 0)); renderAt(curTime); return api; },
+          play: () => { if (!isPaused) return api; isPaused = false; lastFrame = null; rafId = requestAnimationFrame(step); return api; },
+          pause: () => { isPaused = true; lastFrame = null; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } return api; },
+          paused: () => isPaused, time: () => curTime,
+          timeScale: v => (v !== undefined ? (scaleFactor = v) : scaleFactor),
+          eventCallback: (n, fn) => { callbacks[n] = fn; return api; }
+        };
+        return api;
+      }
+    };
+
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.to("#topBarFill", { scaleX: 1, duration: DURATION, ease: "none" }, 0);
+    tl.set("#scene1", { autoAlpha: 1 }, 0).set("#scene1", { autoAlpha: 0 }, 6);
+    tl.from("#s1Title", { yPercent: 100, opacity: 0, duration: 0.8, ease: "expo.out" }, 0.2);
+    tl.from("#s1Sub", { y: 30, opacity: 0, duration: 0.6, ease: "power3.out" }, 0.6);
+    tl.set("#scene2", { autoAlpha: 1 }, 6);
+    tl.from("#s2Title", { scale: 0.9, opacity: 0, duration: 0.7, ease: "back.out(1.4)" }, 6.2);
+    window.__timelines["main"] = tl;
+
+    const scrubber = document.getElementById("scrubber"), timecode = document.getElementById("timecode");
+    const btnPlay = document.getElementById("btnPlay"), btnRestart = document.getElementById("btnRestart");
+    const selSpeed = document.getElementById("selSpeed"), chkSpeak = document.getElementById("chkSpeak");
+    const subEn = document.getElementById("subEn"), subCn = document.getElementById("subCn"), pills = document.getElementById("scenePills");
+    let lastIdx = -1;
+    const fmt = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+    const speak = text => { if (!chkSpeak.checked || !("speechSynthesis" in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = Number(selSpeed.value)||1; speechSynthesis.speak(u); } catch(e){} };
+    pills.innerHTML = SUBTITLES.map((s,i) => `<button class="scene-pill" data-jump="${s.start}">${s.label}</button>`).join("");
+    pills.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => { const t = Number(b.dataset.jump)+0.05; tl.seek(t); sync(t,true); }));
+    function sync(t, fs) {
+      scrubber.value = t.toFixed(2); timecode.textContent = `${fmt(t)} / ${fmt(DURATION)}`;
+      const i = Math.max(0, SUBTITLES.findIndex(s => t >= s.start && t < s.end));
+      if (i !== lastIdx) { lastIdx = i; subEn.textContent = SUBTITLES[i].en; subCn.textContent = SUBTITLES[i].cn; pills.querySelectorAll(".scene-pill").forEach((el,k) => el.classList.toggle("active", k===i)); if (!tl.paused() || fs) speak(SUBTITLES[i].en); }
+    }
+    tl.eventCallback("onUpdate", () => sync(tl.time(), false));
+    tl.eventCallback("onComplete", () => btnPlay.textContent = "▶ 播放");
+    btnPlay.addEventListener("click", () => { if (tl.paused()) { if (tl.time() >= DURATION-0.05) { lastIdx = -1; tl.seek(0); } tl.play(); btnPlay.textContent = "⏸ 暂停"; speak(SUBTITLES[Math.max(0,lastIdx)].en); } else { tl.pause(); btnPlay.textContent = "▶ 播放"; speechSynthesis?.cancel?.(); } });
+    btnRestart.addEventListener("click", () => { lastIdx = -1; tl.seek(0).play(); btnPlay.textContent = "⏸ 暂停"; sync(0.05, true); });
+    scrubber.addEventListener("input", e => { tl.pause(); btnPlay.textContent = "▶ 播放"; const t = Number(e.target.value); tl.seek(t); sync(t, false); });
+    selSpeed.addEventListener("change", e => tl.timeScale(Number(e.target.value)||1));
+    tl.seek(1.0); sync(1.0, false);
+  </script>
+</body>
+</html>
