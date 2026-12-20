@@ -58,6 +58,17 @@
     .scene-pills { display: flex; flex-wrap: wrap; gap: 6px; }
     .scene-pill { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #171e27; border: 1px solid #263140; color: #9aa6b2; cursor: pointer; }
     .scene-pill.active { background: rgba(245,158,11,0.16); border-color: var(--gold); color: var(--gold); }
+
+    /* ---- 章节条：按章节跳转 / 逐段播放 ---- */
+    .chapter-bar{display:flex;flex-wrap:wrap;gap:8px;}
+    .chap{display:flex;align-items:center;gap:8px;padding:7px 14px 7px 10px;border-radius:10px;background:#151c26;border:1px solid #263140;color:#a9b6c5;cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s,color .15s;}
+    .chap:hover{background:#1c2634;border-color:#3a4a5e;color:#e6edf3;}
+    .chap-no{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;border-radius:6px;background:#243041;color:#9fb1c6;font-size:11px;font-weight:800;letter-spacing:0.5px;}
+    .chap-name{font-size:13px;font-weight:700;}
+    .chap-time{font-size:11px;font-weight:600;color:#6f7f92;font-variant-numeric:tabular-nums;}
+    .chap.active{background:rgba(245,158,11,0.16);border-color:var(--gold);color:var(--gold);}
+    .chap.active .chap-no{background:var(--gold);color:#1a1205;}
+    .chap.active .chap-time{color:var(--gold);opacity:.85;}
     .center-scene { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 120px; }
   </style>
 </head>
@@ -96,6 +107,7 @@
         <input id="scrubber" class="scrubber" type="range" min="0" max="12" step="0.02" value="0" />
         <div class="timecode" id="timecode">00:00 / 00:12</div>
       </div>
+      <div class="chapter-bar" id="chapterBar"></div>
       <div class="btn-row">
         <div class="btn-group">
           <button id="btnPlay" class="ctrl-btn primary">▶ 播放</button>
@@ -109,17 +121,28 @@
             <input id="chkSpeak" type="checkbox" style="accent-color:#10b981;" />
             <span>旁白朗读</span>
           </label>
+          <select id="selVoice" class="ctrl-btn" title="朗读声音">
+            <option value="">声音：自动</option>
+          </select>
         </div>
-        <div class="scene-pills" id="scenePills"></div>
+                <div class="btn-group">
+          <button id="btnPrev" class="ctrl-btn" title="上一段">⏮ 上一段</button>
+          <button id="btnNext" class="ctrl-btn" title="下一段">下一段 ⏭</button>
+          <select id="selMode" class="ctrl-btn" title="播放方式">
+            <option value="all" selected>整片连播</option>
+            <option value="seg">逐段播放</option>
+          </select>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
     const DURATION = 12;
+    // chapter：章节名（同一 chapter 的连续字幕合并成一个章节；不写则用 label）
     const SUBTITLES = [
-      { start: 0, end: 6, label: "片头", en: "Opening title line.", cn: "片头字幕说明" },
-      { start: 6, end: 12, label: "核心概念", en: "Second scene key concept.", cn: "第二幕核心概念字幕" }
+      { start: 0, end: 6, chapter: "片头", label: "片头", en: "Opening title line.", cn: "片头字幕说明" },
+      { start: 6, end: 12, chapter: "核心概念", label: "核心概念", en: "Second scene key concept.", cn: "第二幕核心概念字幕" }
     ];
 
     const viewportFrame = document.getElementById("viewportFrame");
@@ -203,11 +226,13 @@
           });
           map.forEach((st, el) => applyProps(el, st));
         };
+        let stopAt = DURATION;
         const step = now => {
           if (isPaused) return;
           if (lastFrame !== null) {
             curTime += (now - lastFrame) / 1000 * scaleFactor;
-            if (curTime >= DURATION) { curTime = DURATION; renderAt(curTime); callbacks.onUpdate?.(); isPaused = true; rafId = null; lastFrame = null; callbacks.onComplete?.(); return; }
+            const limit = Math.min(DURATION, stopAt);
+            if (curTime >= limit) { curTime = limit; renderAt(curTime); callbacks.onUpdate?.(); isPaused = true; rafId = null; lastFrame = null; callbacks.onComplete?.(); return; }
           }
           lastFrame = now; renderAt(curTime); callbacks.onUpdate?.(); rafId = requestAnimationFrame(step);
         };
@@ -217,6 +242,7 @@
           fromTo: (t, f, v, p) => addTween("fromTo", t, f, v, p),
           set: (t, v, p) => addTween("set", t, v, null, p),
           seek: t => { curTime = Math.max(0, Math.min(DURATION, Number(t) || 0)); renderAt(curTime); return api; },
+          setStopAt: t => { stopAt = Math.max(0, Math.min(DURATION, Number(t) || 0)); return api; },
           play: () => { if (!isPaused) return api; isPaused = false; lastFrame = null; rafId = requestAnimationFrame(step); return api; },
           pause: () => { isPaused = true; lastFrame = null; if (rafId) { cancelAnimationFrame(rafId); rafId = null; } return api; },
           paused: () => isPaused, time: () => curTime,
@@ -240,23 +266,89 @@
     const scrubber = document.getElementById("scrubber"), timecode = document.getElementById("timecode");
     const btnPlay = document.getElementById("btnPlay"), btnRestart = document.getElementById("btnRestart");
     const selSpeed = document.getElementById("selSpeed"), chkSpeak = document.getElementById("chkSpeak");
-    const subEn = document.getElementById("subEn"), subCn = document.getElementById("subCn"), pills = document.getElementById("scenePills");
+    const subEn = document.getElementById("subEn"), subCn = document.getElementById("subCn");
     let lastIdx = -1;
     const fmt = s => `${String(Math.floor(s/60)).padStart(2,"0")}:${String(Math.floor(s%60)).padStart(2,"0")}`;
-    const speak = text => { if (!chkSpeak.checked || !("speechSynthesis" in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; u.rate = Number(selSpeed.value)||1; speechSynthesis.speak(u); } catch(e){} };
-    pills.innerHTML = SUBTITLES.map((s,i) => `<button class="scene-pill" data-jump="${s.start}">${s.label}</button>`).join("");
-    pills.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => { const t = Number(b.dataset.jump)+0.05; tl.seek(t); sync(t,true); }));
+    // 朗读声音：自动挑最自然的女声（避开系统老爷爷/机器人嗓音），也可在控制栏手动选
+    const selVoice = document.getElementById("selVoice");
+    const BAD_VOICES = /^(Fred|Albert|Grandpa|Grandma|Junior|Ralph|Kathy|Eddy|Flo|Reed|Rocko|Sandy|Shelley|Bahh|Bubbles|Cellos|Whisper|Zarvox|Organ|Trinoids|Good News|Bad News|Wobble|Jester|Superstar|Boing|Bells)\b/;
+    const voiceRank = v => { const n = v.name; if (/Google US English|Natural|Neural|Premium|Enhanced/i.test(n)) return 0; if (/Samantha|Ava|Allison|Karen|Serena|Zira|Aria|Jenny|Michelle|Sonia|Ana/i.test(n)) return 1; if (/Alex|Daniel|Tom|Mark|Guy|Davis/i.test(n)) return 2; return 3; };
+    let autoVoiceURI = "";
+    function fillVoices(){
+      if (!("speechSynthesis" in window)) return;
+      const vs = speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang) && !BAD_VOICES.test(v.name)).sort((a,b) => voiceRank(a) - voiceRank(b));
+      const cur = selVoice.value || autoVoiceURI;
+      const best = vs.find(v => /Google US English/i.test(v.name)) || vs.find(v => voiceRank(v) === 0) || vs.find(v => voiceRank(v) === 1) || vs.find(v => v.lang === "en-US") || vs[0];
+      if (best) autoVoiceURI = best.voiceURI;
+      selVoice.innerHTML = `<option value="">声音：自动（${best ? best.name : "系统默认"}）</option>` + vs.map(v => `<option value="${v.voiceURI}">${v.name}</option>`).join("");
+      if (cur) selVoice.value = cur;
+    }
+    if ("speechSynthesis" in window) { fillVoices(); speechSynthesis.onvoiceschanged = fillVoices; }
+    function pickVoice(){ const vs = speechSynthesis.getVoices(); const uri = selVoice.value || autoVoiceURI; return vs.find(v => v.voiceURI === uri) || null; }
+    const speak = text => { if (!chkSpeak.checked || !("speechSynthesis" in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; const v = pickVoice(); if (v) u.voice = v; u.pitch = 1.0; u.rate = (Number(selSpeed.value) || 1) * 1.05; speechSynthesis.speak(u); } catch(e){} };
+    // ---- 章节播放：按章节跳转 / 逐段播放（每段播完自动停） / 上一段下一段 ----
+    const selMode = document.getElementById("selMode"), chapBar = document.getElementById("chapterBar");
+    const btnPrev = document.getElementById("btnPrev"), btnNext = document.getElementById("btnNext");
+    const CHAPTERS = (() => {
+      const out = [];
+      SUBTITLES.forEach(s => {
+        const name = String(s.chapter || s.label).replace(/^\d+\s*/, "");
+        const last = out[out.length - 1];
+        if (last && last.name === name) last.end = s.end;
+        else out.push({ name, start: s.start, end: s.end });
+      });
+      return out;
+    })();
+    chapBar.innerHTML = CHAPTERS.map((c, i) => `<button class="chap" data-i="${i}"><span class="chap-no">${String(i + 1).padStart(2, "0")}</span><span class="chap-name">${c.name}</span><span class="chap-time">${fmt(c.start)}</span></button>`).join("");
+    let curChap = -1, segEnd = null;
+    const stopAt = () => (segEnd == null ? DURATION : Math.min(segEnd, DURATION));
+    function setSeg(end) { segEnd = (end == null ? null : Math.min(end, DURATION)); tl.setStopAt(segEnd == null ? DURATION : segEnd); }
+    function markChapters(t) {
+      const i = CHAPTERS.findIndex(c => t >= c.start && t < c.end);
+      if (i !== curChap) { curChap = i; chapBar.querySelectorAll(".chap").forEach((el, k) => el.classList.toggle("active", k === i)); }
+    }
+    function jumpTo(i, autoplay) {
+      i = Math.max(0, Math.min(CHAPTERS.length - 1, i));
+      const c = CHAPTERS[i];
+      setSeg(selMode.value === "seg" ? c.end : null);
+      tl.pause();
+      lastIdx = -1; curChap = -1;
+      const t = c.start + 0.001;
+      tl.seek(t); sync(t, true);
+      if (autoplay) { tl.play(); btnPlay.textContent = "⏸ 暂停"; } else { btnPlay.textContent = "▶ 播放"; }
+    }
+    chapBar.querySelectorAll(".chap").forEach(el => el.addEventListener("click", () => jumpTo(Number(el.dataset.i), true)));
+    function curIndex() {
+      const t = tl.time();
+      let i = CHAPTERS.findIndex(c => t >= c.start && t < c.end);
+      if (i < 0) i = t >= DURATION - 0.05 ? CHAPTERS.length - 1 : 0;
+      return i;
+    }
+    btnPrev.addEventListener("click", () => { const i = curIndex(); const t = tl.time(); jumpTo(t - CHAPTERS[i].start > 1.2 ? i : Math.max(0, i - 1), true); });
+    btnNext.addEventListener("click", () => jumpTo(Math.min(CHAPTERS.length - 1, curIndex() + 1), true));
+    selMode.addEventListener("change", () => { const c = CHAPTERS[curIndex()]; setSeg(selMode.value === "seg" ? c.end : null); });
+
     function sync(t, fs) {
       scrubber.value = t.toFixed(2); timecode.textContent = `${fmt(t)} / ${fmt(DURATION)}`;
       const i = Math.max(0, SUBTITLES.findIndex(s => t >= s.start && t < s.end));
-      if (i !== lastIdx) { lastIdx = i; subEn.textContent = SUBTITLES[i].en; subCn.textContent = SUBTITLES[i].cn; pills.querySelectorAll(".scene-pill").forEach((el,k) => el.classList.toggle("active", k===i)); if (!tl.paused() || fs) speak(SUBTITLES[i].en); }
+      if (i !== lastIdx) { lastIdx = i; subEn.textContent = SUBTITLES[i].en; subCn.textContent = SUBTITLES[i].cn; if (!tl.paused() || fs) speak(SUBTITLES[i].en); }
+      markChapters(t);
     }
     tl.eventCallback("onUpdate", () => sync(tl.time(), false));
-    tl.eventCallback("onComplete", () => btnPlay.textContent = "▶ 播放");
-    btnPlay.addEventListener("click", () => { if (tl.paused()) { if (tl.time() >= DURATION-0.05) { lastIdx = -1; tl.seek(0); } tl.play(); btnPlay.textContent = "⏸ 暂停"; speak(SUBTITLES[Math.max(0,lastIdx)].en); } else { tl.pause(); btnPlay.textContent = "▶ 播放"; speechSynthesis?.cancel?.(); } });
-    btnRestart.addEventListener("click", () => { lastIdx = -1; tl.seek(0).play(); btnPlay.textContent = "⏸ 暂停"; sync(0.05, true); });
-    scrubber.addEventListener("input", e => { tl.pause(); btnPlay.textContent = "▶ 播放"; const t = Number(e.target.value); tl.seek(t); sync(t, false); });
-    selSpeed.addEventListener("change", e => tl.timeScale(Number(e.target.value)||1));
+    tl.eventCallback("onComplete", () => { btnPlay.textContent = (segEnd != null && segEnd < DURATION - 0.01) ? "▶ 下一段" : "▶ 播放"; });
+    btnPlay.addEventListener("click", () => {
+      if (tl.paused()) {
+        const t = tl.time();
+        if (t >= stopAt() - 0.05) {
+          if (segEnd != null && segEnd < DURATION - 0.01) { const ni = CHAPTERS.findIndex(c => c.start >= segEnd - 0.001); jumpTo(ni >= 0 ? ni : 0, true); return; }
+          lastIdx = -1; setSeg(selMode.value === "seg" ? CHAPTERS[0].end : null); tl.seek(0);
+        }
+        tl.play(); btnPlay.textContent = "⏸ 暂停"; speak(SUBTITLES[Math.max(0, lastIdx)].en);
+      } else { tl.pause(); btnPlay.textContent = "▶ 播放"; speechSynthesis?.cancel?.(); }
+    });
+    btnRestart.addEventListener("click", () => { lastIdx = -1; curChap = -1; setSeg(selMode.value === "seg" ? CHAPTERS[0].end : null); tl.seek(0).play(); btnPlay.textContent = "⏸ 暂停"; sync(0.05, true); });
+    scrubber.addEventListener("input", e => { tl.pause(); btnPlay.textContent = "▶ 播放"; const t = Number(e.target.value); if (selMode.value === "seg") { const c = CHAPTERS.find(c => t >= c.start && t < c.end) || CHAPTERS[CHAPTERS.length - 1]; setSeg(c.end); } tl.seek(t); sync(t, false); });
+    selSpeed.addEventListener("change", e => tl.timeScale(Number(e.target.value) || 1));
     tl.seek(1.0); sync(1.0, false);
   </script>
 </body>
